@@ -249,3 +249,45 @@ def test_status_needs_account_for_other_sessions(live):
 def test_load_needs_listing(live):
     with pytest.raises(LiveF1Error):
         livef1.next_session("Race", now=t("2026-11-25T00:00:00")).load()
+
+
+# --------------------------------------------------------------------------- has_data
+
+def test_has_data(live):
+    now = t("2026-11-25T00:00:00")
+    quali = livef1.previous_session("Qualifying", now=now)
+    assert quali.has_data() is False  # has a path, but nothing readable there
+    live.responses[quali.path + "Index.json"] = {"Feeds": {}}
+    assert quali.has_data() is True
+    assert livef1.next_session(now=now).has_data() is False  # no path
+
+
+def test_has_data_raises_without_account(live):
+    quali = livef1.previous_session("Qualifying", now=t("2026-11-25T00:00:00"))
+    live.responses[quali.path + "Index.json"] = AuthenticationError("no account")
+    with pytest.raises(AuthenticationError):
+        quali.has_data()
+
+
+def test_listed_session_without_path(live):
+    """Live timing lists a whole weekend, with keys, before its sessions have a path."""
+    meeting = LIVETIMING_INDEX["Meetings"][1]
+    race = {k: v for k, v in meeting["Sessions"][2].items() if k != "Path"}
+    live.responses["2026/Index.json"] = {"Meetings": [dict(meeting, Sessions=meeting["Sessions"][:2] + [race])]}
+    session = livef1.next_session("Race", now=t("2026-11-21T12:00:00"))
+    assert session.key == 11420 and session.path is None
+    assert session.has_data() is False
+    with pytest.raises(LiveF1Error, match="not published"):
+        session.load()
+
+
+def test_session_without_path_loads_and_explains(monkeypatch):
+    from livef1.models.session import Session
+    from livef1.utils.exceptions import livef1Exception
+
+    session = Session(meeting=SimpleNamespace(name="Abu Dhabi Grand Prix"), name="Race", key=1)
+    session.is_livetiming_available = True  # listed, but without a path
+    session.load_session_data()
+    assert session.has_data() is False
+    with pytest.raises(livef1Exception, match="not published"):
+        session.get_topic_names()

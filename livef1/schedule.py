@@ -115,6 +115,17 @@ def _livetiming_json(endpoint):
         return livetimingF1_request(endpoint)
 
 
+def _has_data(path) -> bool:
+    """True if ``path`` is set and the session's ``Index.json`` under it can be read."""
+    if not path:
+        return False
+    try:
+        _livetiming_json(path + "Index.json")
+        return True
+    except InvalidEndpointError:
+        return False
+
+
 def _parse_utc(text) -> datetime | None:
     try:
         ts = pd.Timestamp(text)
@@ -226,9 +237,10 @@ class ScheduledSession:
     """
     A session of the calendar.
 
-    ``start`` and ``end`` are aware UTC datetimes. ``key``, ``meeting_key`` and
-    ``path`` are ``None`` until live timing lists the session (``listed``); until
-    then ``end`` is estimated from the session type (``end_estimated``).
+    ``start`` and ``end`` are aware UTC datetimes. ``key`` and ``meeting_key`` are
+    ``None`` until live timing lists the meeting; until then ``end`` is estimated
+    from the session type (``end_estimated``). ``path`` is ``None`` until live
+    timing publishes the session's data folder, which comes later.
     """
     season: int
     meeting: str
@@ -246,8 +258,17 @@ class ScheduledSession:
 
     @property
     def listed(self) -> bool:
-        """Live timing lists the session in its season index."""
+        """Live timing's season index gives the session a data path."""
         return self.path is not None
+
+    def has_data(self) -> bool:
+        """
+        True if live timing has published the session's data path and it can be read.
+
+        Needs an F1 account. The data may still be growing while the session runs;
+        ``status().is_data_available`` tells whether it is complete.
+        """
+        return _has_data(self.path)
 
     @property
     def start_local(self) -> datetime | None:
@@ -282,10 +303,10 @@ class ScheduledSession:
             return None
 
     def load(self):
-        """The full :class:`livef1.Session`, to download its data. Needs ``listed``."""
+        """The full :class:`livef1.Session`, to download its data. Needs a data path."""
         from .api import get_session
-        if self.key is None:
-            raise LiveF1Error(f"{self.meeting} {self.name} is not listed in live timing yet.")
+        if not self.listed:
+            raise LiveF1Error(f"Live timing has not published data for {self.meeting} {self.name} yet.")
         return get_session(self.season, meeting_key=self.meeting_key, session_key=self.key)
 
 

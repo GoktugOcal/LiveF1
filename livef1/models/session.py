@@ -247,13 +247,24 @@ class Session:
         except:
             logger.debug(f"Circuit data not available for session: {self.meeting.name}: {self.name}. Skipping.")
 
+    def has_data(self) -> bool:
+        """
+        True if live timing has published the session's data path and it can be read.
+
+        Needs an F1 account. The path is the one known when the session was loaded, so
+        call :func:`livef1.get_session` again to check a session that had none.
+        """
+        from ..schedule import _has_data
+        return _has_data(getattr(self, "full_path", None))
+
     def load_session_data(self):
         """
         Load the session data.
 
         This method loads the session data by fetching the topic names and drivers.
         """
-        if self.is_livetiming_available: self.get_topic_names()
+        # Upcoming sessions are listed before they have a data path
+        if self.is_livetiming_available and hasattr(self, "full_path"): self.get_topic_names()
         if self.is_jolpica_available or self.is_livetiming_available: self._load_drivers()
         if self.is_jolpica_available:
             if not hasattr(self, "driverStandings"):
@@ -315,6 +326,10 @@ class Session:
 
         """
         logger.debug(f"Getting topic names for the session: {self.meeting.name}: {self.name}")
+        if not hasattr(self, "full_path"):
+            raise livef1Exception(
+                f"Live timing has not published data for {self.meeting.name}: {self.name} yet."
+            )
         data, ok = fetch_livetiming_session_index(self.full_path)
         if not ok:
             raise livef1Exception(
@@ -373,7 +388,7 @@ class Session:
         logger.debug("Fetching drivers.")
         self.drivers = {}
 
-        if self.is_livetiming_available:
+        if self.is_livetiming_available and hasattr(self, "full_path"):
             data_livetiming = livetimingF1_getdata(
                 urljoin(self.full_path, self.topic_names_info["DriverList"]["KeyFramePath"]),
                 stream=False

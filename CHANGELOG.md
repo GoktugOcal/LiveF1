@@ -4,6 +4,14 @@ All notable changes to LiveF1 will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `has_data()` on `Session` and `ScheduledSession`: true once live timing has published the session's data path and it can be read.
+
+### Fixed
+
+- `get_session()` failed with `'Session' object has no attribute 'full_path'` for sessions live timing lists before publishing their data. It now returns the session, and asking for its data raises a clear error. `ScheduledSession.load()` refuses such sessions.
+
 ## [1.5.1] - 2026-11-27
 
 ### Added

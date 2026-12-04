@@ -40,11 +40,26 @@ Sessions and meetings
     livef1.previous_session().load()     # the full livef1.Session, ready for generate()
 
 The calendar comes from Jolpica, which lists every session in advance and
-needs no F1 account. Live timing lists a meeting only once its weekend has
-begun; from then on, with an F1 account (see :ref:`authentication`), sessions
-also have ``key``, ``meeting_key``, ``path`` and their exact ``end``, and
-``listed`` is true. Before that, ``end`` is estimated from the session type
-(``end_estimated``).
+needs no F1 account. Once live timing lists the meeting, with an F1 account
+(see :ref:`authentication`), sessions also have ``key``, ``meeting_key`` and
+their exact ``end``; before that, ``end`` is estimated from the session type
+(``end_estimated``). A session gets its ``path`` later, when live timing
+publishes its data folder.
+
+Is there data yet?
+------------------
+
+``has_data()`` is true once live timing has published the session's data path
+and it can be read. Check it before running an analysis:
+
+.. code-block:: python
+
+    session = livef1.get_session(2026, "Abu Dhabi", "Race")
+    if session.has_data():
+        session.generate()
+
+Sessions from ``next_session()`` and ``previous_session()`` have it too. It
+needs an F1 account.
 
 Session status
 --------------
