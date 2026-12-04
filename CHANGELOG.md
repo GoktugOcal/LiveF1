@@ -4,6 +4,8 @@ All notable changes to LiveF1 will be documented in this file.
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-04
+
 ### Added
 
 - `has_data()` on `Session` and `ScheduledSession`: true once live timing has published the session's data path and it can be read.
